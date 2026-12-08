@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anagram board</title>
+<meta name="claude:search" content="An anagram solving aid with draggable letter tiles on a green felt board. Type the letters and an optional word-length pattern such as 5,4, then drag tiles into answer boxes or tap them to place them. Tiles push each other apart so they never overlap, and can be shuffled into a random grid or circle. Similar to a Scrabble rack or a crossword anagram helper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, tactile puzzle tool — the board is the point
+   IDEA: a games-table felt with ivory letter tiles and a rack of answer boxes
+   PICTURE: the felt board itself, filling everything beside/below the controls
+   COLOUR and TYPE: baize green field, ivory tiles, sharp coral for warnings; Archivo + Archivo Black tiles
+   LAYOUT: portrait = controls on top, board below; landscape = controls left column, board right */
+:root{color-scheme:light dark;--bg:light-dark(#e7ebe5,#0e1411);--ink:light-dark(#17201b,#e5ebe7);--mute:light-dark(#56635b,#9aa8a0);--field:light-dark(#fff,#18211d);--line:light-dark(#c3cbc5,#2c3a33);--felt:light-dark(#1d5a47,#143d31);--felt2:light-dark(#236b55,#19493b);--hi:#ffd166;--warn:light-dark(#c8371b,#ff7a5c);--btn:light-dark(#17201b,#e5ebe7);--btnInk:light-dark(#fff,#0e1411)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<style>
+.app{display:grid;grid-template-rows:auto minmax(300px,1fr);height:100vh;height:100dvh}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px max(3vw,12px) 10px;align-content:start}
+.ctl h1{grid-column:1/-1;margin:0;font:800 22px/1.1 Archivo,sans-serif;letter-spacing:-.01em}
+.f label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.f label span{font-weight:400;color:var(--mute)}
+.row{display:flex;gap:6px}
+.row input{flex:1;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);font-size:16px}
+#letters{text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+.row button,.btns button{height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);font-weight:600;cursor:pointer;white-space:nowrap}
+.btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.btns button{flex:1 1 auto;min-width:max-content;padding:0 12px}.btns button.pri{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+#status,.hint{grid-column:1/-1;margin:0;font-size:14px;color:var(--mute)}
+#status{font-weight:600;color:var(--ink);min-height:21px}
+#status.warn{color:var(--warn)}
+.tip{display:none}
+@media (max-width:380px){.ctl{grid-template-columns:minmax(0,1fr)}}
+@media (orientation:landscape) and (min-width:640px){
+ .app{grid-template-columns:minmax(230px,300px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .ctl{grid-template-columns:minmax(0,1fr);overflow:auto;padding:16px;gap:12px}
+ .ctl h1{font-size:28px}
+ .tip{display:block}
+}
+@media (orientation:landscape) and (max-height:500px){.ctl h1{font-size:20px}.ctl{gap:8px}.tip{display:none}}
+</style>
+<aside class="ctl">
+ <h1>Anagram board</h1>
+ <div class="f"><label for="letters">Letters</label>
+  <div class="row"><input id="letters" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Type letters"><button id="clrL" type="button">Clear</button></div></div>
+ <div class="f"><label for="pat">Word lengths <span>optional</span></label>
+  <div class="row"><input id="pat" autocomplete="off" spellcheck="false" placeholder="e.g. 5,4 or 3-4"><button id="clrP" type="button">Clear</button></div></div>
+ <p id="status"></p>
+ <div class="btns">
+  <button id="grid" class="pri" type="button"aria-label="Shuffle into a grid">Grid</button>
+  <button id="circ" class="pri" type="button"aria-label="Shuffle into a circle">Circle</button>
+  <button id="back" type="button">Return all</button>
+ </div>
+ <p class="hint" id="note"></p>
+ <p class="hint tip">Drag tiles into the boxes, or tap a tile to drop it in the next empty box. Tap a placed tile to send it back to the board.</p>
+</aside>
+
+<style>
+#stage{position:relative;display:flex;flex-direction:column;background:var(--felt);overflow:hidden;touch-action:none;--s:48px;margin:0 max(3vw,12px) max(3vw,12px);border-radius:18px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),0 10px 30px -18px rgba(0,0,0,.6)}
+@media (orientation:landscape) and (min-width:640px){#stage{margin:12px 12px 12px 0}}
+#slots{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:calc(var(--s)*.25) calc(var(--s)*.6);padding:14px}
+#slots:empty{padding:6px}
+.word{display:flex;align-items:center;gap:calc(var(--s)*.12)}
+.slot{width:var(--s);height:var(--s);border-radius:calc(var(--s)*.16);background:rgba(0,0,0,.22);box-shadow:inset 0 2px 5px rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.14);transition:border-color .15s}
+.slot.hot{border-color:var(--hi);background:rgba(255,209,102,.18)}
+.hy{width:calc(var(--s)*.33);height:4px;border-radius:2px;background:rgba(255,255,255,.55);font-size:0}
+#board{flex:1;margin:0 12px 12px;border-radius:12px;background:radial-gradient(120% 90% at 50% 40%,var(--felt2),var(--felt) 70%);box-shadow:inset 0 2px 10px rgba(0,0,0,.35)}
+.empty{position:absolute;inset:auto 0 45% 0;text-align:center;color:rgba(255,255,255,.7);font-weight:600;pointer-events:none}
+.tile{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;font:calc(var(--s)*.56)/1 'Archivo Black',Archivo,sans-serif;color:#2b2418;background:linear-gradient(#fffaf0,#efe1bf);border-radius:calc(var(--s)*.16);box-shadow:0 3px 0 #bfa979,0 5px 10px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform;z-index:2}
+.tile.in{z-index:1;box-shadow:0 2px 0 #bfa979,0 2px 4px rgba(0,0,0,.3)}
+.tile.lift{z-index:9;cursor:grabbing;box-shadow:0 3px 0 #bfa979,0 14px 22px rgba(0,0,0,.45);filter:brightness(1.04)}
+</style>
+<main id="stage" aria-label="Letter board"><div id="slots"></div><div id="board"></div><p class="empty" id="empty">Type some letters to get tiles</p></main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),slotsEl=$('slots'),board=$('board'),L=$('letters'),P=$('pat'),st=$('status'),note=$('note'),emptyMsg=$('empty');
+const MAX=30,RM=matchMedia('(prefers-reduced-motion: reduce)').matches,K=RM?1:.22;
+let tiles=[],slots=[],groups=[],S=48,B={l:0,t:0,r:0,b:0},raf=0,last='circle',drag=null,hot=-1;
+
+const clean=v=>v.toLocaleUpperCase().replace(/[^\p{L}]/gu,'');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function parsePat(v){
+  const toks=v.match(/\d+|-/g)||[],g=[];let cur=null,hy=false;
+  for(const t of toks){
+    if(t==='-'){hy=true;continue}
+    const n=Math.min(+t,MAX);
+    if(n){if(hy&&cur)cur.push(n);else{cur=[n];g.push(cur)}}
+    hy=false;
+  }
+  return g;
+}
+
+function save(){}
+
+function status(){
+  const n=tiles.length,raw=clean(L.value).length,g=parsePat(P.value),tot=g.flat().reduce((a,b)=>a+b,0);
+  let m=n+(n===1?' letter':' letters'),warn=false;
+  if(raw>MAX){m+=` (first ${MAX} used)`;warn=true}
+  if(g.length){const e='('+g.map(x=>x.join('-')).join(',')+')';
+    if(tot===n)m+=` · ${e} fits`;else{m+=` · ${e} needs ${tot}`;warn=true}}
+  st.textContent=m;st.classList.toggle('warn',warn);
+  emptyMsg.style.display=n?'none':'';
+}
+
+function place(t,s){
+  if(t.slot!=null){slots[t.slot].tile=null;slots[t.slot].el.classList.remove('full')}
+  t.slot=s;slots[s].tile=t;t.tx=t.ty=null;t.el.classList.add('in');
+}
+function unplace(t,toBoard){
+  if(t.slot==null)return;
+  slots[t.slot].tile=null;t.slot=null;t.el.classList.remove('in');
+  if(toBoard){t.tx=clamp(t.x,B.l,B.r);t.ty=B.t+(B.b-B.t)*.12}
+}
+
+function buildSlots(){
+  const old=slots.map(s=>s.tile);
+  tiles.forEach(t=>{t.slot=null;t.el.classList.remove('in')});
+  groups=parsePat(P.value);
+  if(!groups.length&&tiles.length)groups=[[tiles.length]];
+  slotsEl.innerHTML='';slots=[];
+  for(const grp of groups){
+    const w=document.createElement('div');w.className='word';
+    grp.forEach((len,i)=>{
+      if(i){const h=document.createElement('span');h.className='hy';h.textContent='-';w.append(h)}
+      for(let k=0;k<len;k++){const s=document.createElement('div');s.className='slot';w.append(s);slots.push({el:s,tile:null,cx:0,cy:0})}
+    });
+    slotsEl.append(w);
+  }
+  old.forEach((t,i)=>{if(t&&tiles.includes(t)&&i<slots.length)place(t,i)});
+  status();layout();
+}
+
+function fits(s,W,H,n){
+  const lw=W-28;let rows=1,cur=0;
+  for(const g of groups){
+    const u=g.reduce((a,b)=>a+b,0),w=u*s+(u-1)*.12*s+(g.length-1)*.57*s;
+    if(w>lw)return false;
+    if(cur&&cur+.6*s+w>lw){rows++;cur=w}else cur+=cur?.6*s+w:w;
+  }
+  const sh=groups.length?rows*s+(rows-1)*.25*s+28:12;
+  const bw=W-24-s-12,bh=H-sh-12-s-12;
+  if(bw<0||bh<0)return false;
+  if((bw+s)*(bh+s)<n*(s*1.15)**2*1.6)return false;
+  return n<2||n*s*1.25/Math.PI<=Math.min(bw,bh);
+}
+
+function layout(){
+  const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+  const n=Math.max(tiles.length,1);let s=64;
+  while(s>24&&!fits(s,W,H,n))s-=2;
+  S=s;stage.style.setProperty('--s',S+'px');
+  const sr=stage.getBoundingClientRect();
+  slots.forEach(o=>{const r=o.el.getBoundingClientRect();o.cx=r.left-sr.left+r.width/2;o.cy=r.top-sr.top+r.height/2});
+  const br=board.getBoundingClientRect(),m=S/2+6;
+  const nb={l:br.left-sr.left+m,t:br.top-sr.top+m,r:br.right-sr.left-m,b:br.bottom-sr.top-m};
+  if(nb.r<nb.l)nb.l=nb.r=(nb.l+nb.r)/2;
+  if(nb.b<nb.t)nb.t=nb.b=(nb.t+nb.b)/2;
+  const ow=B.r-B.l,oh=B.b-B.t;
+  if(ow>0&&oh>0)for(const t of tiles){
+    if(t.slot!=null||t.drag||t.x==null)continue;
+    t.x=nb.l+(t.x-B.l)/ow*(nb.r-nb.l);t.y=nb.t+(t.y-B.t)/oh*(nb.b-nb.t);
+    if(t.tx!=null){t.tx=nb.l+(t.tx-B.l)/ow*(nb.r-nb.l);t.ty=nb.t+(t.ty-B.t)/oh*(nb.b-nb.t)}
+  }
+  B=nb;kick();
+}
+
+function mk(c){
+  const el=document.createElement('div');el.className='tile';el.textContent=c;stage.append(el);
+  const t={ch:c,el,x:null,y:null,tx:null,ty:null,slot:null,drag:false};el._t=t;return t;
+}
+
+function sync(){
+  const chars=[...clean(L.value)].slice(0,MAX),pool={};
+  chars.forEach(c=>pool[c]=(pool[c]||0)+1);
+  const keep=[];
+  for(const t of tiles){
+    if(pool[t.ch]>0){pool[t.ch]--;keep.push(t)}
+    else{if(t.slot!=null)slots[t.slot].tile=null;t.el.remove()}
+  }
+  const fresh=[];
+  for(const c of chars)if(pool[c]>0){pool[c]--;fresh.push(mk(c))}
+  tiles=keep.concat(fresh);
+  buildSlots();
+  if(!keep.length)arrange(last);
+  else fresh.forEach(t=>{t.x=B.l+Math.random()*(B.r-B.l);t.y=B.t+Math.random()*(B.b-B.t)});
+  kick();save();
+}
+
+function arrange(kind){
+  last=kind;
+  const free=shuffle(tiles.filter(t=>t.slot==null)),n=free.length;if(!n)return;
+  const bw=B.r-B.l,bh=B.b-B.t,cx=(B.l+B.r)/2,cy=(B.t+B.b)/2;
+  free.forEach(t=>{if(t.x==null){t.x=cx;t.y=cy}});
+  if(kind==='grid'){
+    let cols=clamp(Math.round(Math.sqrt(n*(bw+S)/(bh+S))),1,n);
+    if((cols-1)*S*1.25>bw)cols=Math.max(1,Math.floor(bw/(S*1.25))+1);
+    const rows=Math.ceil(n/cols);
+    const sx=Math.min(S*1.35,cols>1?bw/(cols-1):S),sy=Math.min(S*1.35,rows>1?bh/(rows-1):S);
+    free.forEach((t,i)=>{
+      const r=Math.floor(i/cols),c=i%cols,k=r===rows-1?n-r*cols:cols;
+      t.tx=cx+(c-(k-1)/2)*sx;t.ty=cy+(r-(rows-1)/2)*sy;
+    });
+  }else{
+    const r=n<2?0:Math.min(Math.min(bw,bh)/2,Math.max(S*1.1,n*S*1.3/(2*Math.PI)));
+    const a0=-Math.PI/2;
+    free.forEach((t,i)=>{const a=a0+i/n*2*Math.PI;t.tx=cx+r*Math.cos(a);t.ty=cy+r*Math.sin(a)});
+  }
+  kick();
+}
+
+function kick(){if(!raf)raf=requestAnimationFrame(step)}
+
+function step(){
+  raf=0;let moving=false;
+  for(const t of tiles){
+    if(t.x==null){t.x=(B.l+B.r)/2;t.y=(B.t+B.b)/2}
+    if(t.drag)continue;
+    let tx=null,ty=null;
+    if(t.slot!=null){tx=slots[t.slot].cx;ty=slots[t.slot].cy}else if(t.tx!=null){tx=t.tx;ty=t.ty}
+    if(tx!=null){
+      const dx=tx-t.x,dy=ty-t.y;
+      if(Math.abs(dx)+Math.abs(dy)>.5){t.x+=dx*K;t.y+=dy*K;moving=true}
+      else{t.x=tx;t.y=ty;if(t.slot==null)t.tx=t.ty=null}
+    }
+  }
+  const act=tiles.filter(t=>t.slot==null),D=S*1.1;
+  for(let it=0;it<4;it++){
+    for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){
+      const a=act[i],b=act[j],dx=b.x-a.x,dy=b.y-a.y,ox=D-Math.abs(dx),oy=D-Math.abs(dy);
+      if(ox<=0||oy<=0||(a.tx!=null&&b.tx!=null))continue;
+      let px=0,py=0;
+      if(ox<oy)px=(dx>0?1:dx<0?-1:(i%2?1:-1))*ox;else py=(dy>0?1:dy<0?-1:(i%2?1:-1))*oy;
+      const fa=a.drag?0:b.drag?1:.5,fb=b.drag?0:a.drag?1:.5;
+      a.x-=px*fa;a.y-=py*fa;b.x+=px*fb;b.y+=py*fb;
+      if(ox>.3&&oy>.3)moving=true;
+    }
+  }
+  for(const t of act){
+    if(t.drag||t.tx!=null)continue;
+    const cx=clamp(t.x,B.l,B.r),cy=clamp(t.y,B.t,B.b);
+    if(Math.abs(cx-t.x)+Math.abs(cy-t.y)>.3){t.x+=(cx-t.x)*.5;t.y+=(cy-t.y)*.5;moving=true}
+  }
+  for(const t of tiles)t.el.style.transform=`translate(${(t.x-S/2).toFixed(1)}px,${(t.y-S/2).toFixed(1)}px)`;
+  if(moving||drag)raf=requestAnimationFrame(step);
+}
+
+function nearSlot(x,y){
+  let best=-1,bd=1e9;
+  slots.forEach((s,i)=>{const dx=Math.abs(s.cx-x),dy=Math.abs(s.cy-y);
+    if(dx<S*.65&&dy<S*.65&&dx+dy<bd){bd=dx+dy;best=i}});
+  return best;
+}
+function setHot(i){if(i===hot)return;if(hot>=0&&slots[hot])slots[hot].el.classList.remove('hot');hot=i;if(i>=0)slots[i].el.classList.add('hot')}
+
+function tap(t){
+  if(t.slot!=null)unplace(t,true);
+  else{const s=slots.findIndex(x=>!x.tile);if(s>=0)place(t,s)}
+}
+function drop(t,from){
+  const s=nearSlot(t.x,t.y);
+  if(s>=0){
+    const o=slots[s].tile;
+    if(o&&o!==t){
+      if(from!=null&&!slots[from].tile)place(o,from);
+      else unplace(o,true);
+    }
+    place(t,s);
+  }else if(t.x<B.l||t.x>B.r||t.y<B.t||t.y>B.b){t.tx=clamp(t.x,B.l,B.r);t.ty=clamp(t.y,B.t,B.b)}
+}
+
+stage.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.tile');if(!el||drag)return;
+  e.preventDefault();
+  try{el.setPointerCapture(e.pointerId)}catch(err){}
+  const t=el._t,R=stage.getBoundingClientRect();
+  drag={t,id:e.pointerId,R,sx:e.clientX,sy:e.clientY,ox:t.x-(e.clientX-R.left),oy:t.y-(e.clientY-R.top),moved:false,from:t.slot};
+});
+stage.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const t=drag.t;
+  if(!drag.moved){
+    if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
+    drag.moved=true;unplace(t,false);t.drag=true;t.tx=t.ty=null;t.el.classList.add('lift');
+  }
+  const R=drag.R;
+  t.x=clamp(e.clientX-R.left+drag.ox,S/2,R.width-S/2);
+  t.y=clamp(e.clientY-R.top+drag.oy,S/2,R.height-S/2);
+  setHot(nearSlot(t.x,t.y));kick();
+});
+function end(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  const {t,moved,from}=drag;drag=null;
+  if(!moved)tap(t);else{t.drag=false;t.el.classList.remove('lift');if(e.type!=='pointercancel')drop(t,from)}
+  setHot(-1);kick();
+}
+stage.addEventListener('pointerup',end);
+stage.addEventListener('pointercancel',end);
+
+L.addEventListener('input',()=>{note.textContent='';sync()});
+L.addEventListener('keydown',e=>{if(e.key==='Enter')L.blur()});
+P.addEventListener('input',()=>{note.textContent='';buildSlots();save()});
+P.addEventListener('keydown',e=>{if(e.key==='Enter')P.blur()});
+$('clrL').addEventListener('click',()=>{L.value='';note.textContent='';sync();L.focus()});
+$('clrP').addEventListener('click',()=>{P.value='';buildSlots();save();P.focus()});
+$('grid').addEventListener('click',()=>arrange('grid'));
+$('circ').addEventListener('click',()=>arrange('circle'));
+$('back').addEventListener('click',()=>{tiles.forEach(t=>{if(t.slot!=null)unplace(t,false)});arrange(last)});
+
+const ro=new ResizeObserver(()=>layout());ro.observe(stage);
+
+try{localStorage.removeItem('anagram-board')}catch(e){}
+L.value='';P.value='';
+sync();
+}
+</script>
+</body>
+</html>
