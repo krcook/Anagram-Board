@@ -64,11 +64,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
  <div class="btns">
   <button id="grid" class="pri" type="button" aria-label="Shuffle into a grid" title="Shuffle into a grid"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
   <button id="circ" class="pri" type="button" aria-label="Shuffle into a circle" title="Shuffle into a circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dot" cx="12" cy="3.8" r="2.3"/><circle class="dot" cx="19.1" cy="7.9" r="2.3"/><circle class="dot" cx="19.1" cy="16.1" r="2.3"/><circle class="dot" cx="12" cy="20.2" r="2.3"/><circle class="dot" cx="4.9" cy="16.1" r="2.3"/><circle class="dot" cx="4.9" cy="7.9" r="2.3"/></svg></button>
-  <button id="back" type="button" aria-label="Return all tiles to the board" title="Return all tiles to the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button id="back" type="button" aria-label="Return unpinned tiles to the board" title="Return unpinned tiles to the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  </div>
  <p id="status"></p>
  <p class="hint" id="note" hidden></p>
- <p class="hint tip">Drag tiles into the boxes, or tap a tile to drop it in the next empty box. Tap a placed tile to send it back. Buttons: shuffle into a grid, shuffle into a circle, return all tiles.</p>
+ <p class="hint tip">Drag tiles into the boxes, or tap a tile to drop it in the next empty box. Tap a placed tile to send it back. Double-tap or press and hold a placed tile to pin it (it turns green); pinned tiles stay put on Return all. Buttons: shuffle into a grid, shuffle into a circle, return all tiles.</p>
 </aside>
 
 <style>
@@ -82,8 +82,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .hy{width:calc(var(--s)*.33);height:4px;border-radius:2px;background:rgba(255,255,255,.55);font-size:0}
 #board{flex:1;margin:0 12px 12px;border-radius:12px;background:radial-gradient(120% 90% at 50% 40%,var(--felt2),var(--felt) 70%);box-shadow:inset 0 2px 10px rgba(0,0,0,.35)}
 .empty{position:absolute;inset:auto 0 45% 0;text-align:center;color:rgba(255,255,255,.7);font-weight:600;pointer-events:none}
-.tile{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;font:calc(var(--s)*.56)/1 'Archivo Black',Archivo,sans-serif;color:#2b2418;background:linear-gradient(#fffaf0,#efe1bf);border-radius:calc(var(--s)*.16);box-shadow:0 3px 0 #bfa979,0 5px 10px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform;z-index:2}
+.tile{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;font:calc(var(--s)*.56)/1 'Archivo Black',Archivo,sans-serif;color:#2b2418;background:linear-gradient(#fffaf0,#efe1bf);border-radius:calc(var(--s)*.16);box-shadow:0 3px 0 #bfa979,0 5px 10px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;will-change:transform;z-index:2}
 .tile.in{z-index:1;box-shadow:0 2px 0 #bfa979,0 2px 4px rgba(0,0,0,.3)}
+.tile.lock{background:linear-gradient(#c9f5d3,#86d89d);color:#123d22;box-shadow:0 2px 0 #4c9a63,0 2px 4px rgba(0,0,0,.3);cursor:default}
 .tile.lift{z-index:9;cursor:grabbing;box-shadow:0 3px 0 #bfa979,0 14px 22px rgba(0,0,0,.45);filter:brightness(1.04)}
 </style>
 <main id="stage" aria-label="Letter board"><div id="slots"></div><div id="board"></div><p class="empty" id="empty">Type some letters to get tiles</p></main>
@@ -129,7 +130,7 @@ function place(t,s){
 }
 function unplace(t,toBoard){
   if(t.slot==null)return;
-  slots[t.slot].tile=null;t.slot=null;t.el.classList.remove('in');
+  slots[t.slot].tile=null;t.slot=null;t.locked=false;t.el.classList.remove('in','lock');
   if(toBoard){t.tx=clamp(t.x,B.l,B.r);t.ty=B.t+(B.b-B.t)*.12}
 }
 
@@ -148,6 +149,7 @@ function buildSlots(){
     slotsEl.append(w);
   }
   old.forEach((t,i)=>{if(t&&tiles.includes(t)&&i<slots.length)place(t,i)});
+  tiles.forEach(t=>{if(t.slot==null&&t.locked){t.locked=false;t.el.classList.remove('lock')}});
   status();layout();
 }
 
@@ -267,7 +269,7 @@ function step(){
 
 function nearSlot(x,y){
   let best=-1,bd=1e9;
-  slots.forEach((s,i)=>{const dx=Math.abs(s.cx-x),dy=Math.abs(s.cy-y);
+  slots.forEach((s,i)=>{if(s.tile&&s.tile.locked)return;const dx=Math.abs(s.cx-x),dy=Math.abs(s.cy-y);
     if(dx<S*.65&&dy<S*.65&&dx+dy<bd){bd=dx+dy;best=i}});
   return best;
 }
@@ -276,6 +278,19 @@ function setHot(i){if(i===hot)return;if(hot>=0&&slots[hot])slots[hot].el.classLi
 function tap(t){
   if(t.slot!=null)unplace(t,true);
   else{const s=slots.findIndex(x=>!x.tile);if(s>=0)place(t,s)}
+}
+let pend=null;
+function toggleLock(t){
+  if(t.slot==null)return;
+  t.locked=!t.locked;t.el.classList.toggle('lock',t.locked);
+  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+}
+function handleTap(t){
+  if(pend&&pend.t===t){clearTimeout(pend.id);pend=null;toggleLock(t);return}
+  if(pend){clearTimeout(pend.id);const f=pend.fn;pend=null;f()}
+  if(t.slot==null){tap(t);pend={t,fn:()=>{},id:setTimeout(()=>pend=null,320)};return}
+  const fn=()=>{if(!t.locked)tap(t)};
+  pend={t,fn,id:setTimeout(()=>{pend=null;fn()},300)};
 }
 function drop(t,from){
   const s=nearSlot(t.x,t.y);
@@ -294,13 +309,17 @@ stage.addEventListener('pointerdown',e=>{
   e.preventDefault();
   try{el.setPointerCapture(e.pointerId)}catch(err){}
   const t=el._t,R=stage.getBoundingClientRect();
-  drag={t,id:e.pointerId,R,sx:e.clientX,sy:e.clientY,ox:t.x-(e.clientX-R.left),oy:t.y-(e.clientY-R.top),moved:false,from:t.slot};
+  drag={t,id:e.pointerId,R,sx:e.clientX,sy:e.clientY,ox:t.x-(e.clientX-R.left),oy:t.y-(e.clientY-R.top),moved:false,from:t.slot,done:false};
+  drag.lp=setTimeout(()=>{if(drag&&drag.t===t&&!drag.moved&&t.slot!=null){drag.done=true;toggleLock(t)}},500);
 });
 stage.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const t=drag.t;
+  if(drag.done)return;
   if(!drag.moved){
     if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
+    clearTimeout(drag.lp);
+    if(t.locked){drag.done=true;return}
     drag.moved=true;unplace(t,false);t.drag=true;t.tx=t.ty=null;t.el.classList.add('lift');
   }
   const R=drag.R;
@@ -310,8 +329,9 @@ stage.addEventListener('pointermove',e=>{
 });
 function end(e){
   if(!drag||e.pointerId!==drag.id)return;
-  const {t,moved,from}=drag;drag=null;
-  if(!moved)tap(t);else{t.drag=false;t.el.classList.remove('lift');if(e.type!=='pointercancel')drop(t,from)}
+  const {t,moved,from,done,lp}=drag;drag=null;clearTimeout(lp);
+  if(done){setHot(-1);kick();return}
+  if(!moved){if(e.type!=='pointercancel')handleTap(t)}else{t.drag=false;t.el.classList.remove('lift');if(e.type!=='pointercancel')drop(t,from)}
   setHot(-1);kick();
 }
 stage.addEventListener('pointerup',end);
@@ -325,7 +345,7 @@ $('clrL').addEventListener('click',()=>{L.value='';note.textContent='';sync();L.
 $('clrP').addEventListener('click',()=>{P.value='';buildSlots();save();P.focus()});
 $('grid').addEventListener('click',()=>arrange('grid'));
 $('circ').addEventListener('click',()=>arrange('circle'));
-$('back').addEventListener('click',()=>{tiles.forEach(t=>{if(t.slot!=null)unplace(t,false)});arrange(last)});
+$('back').addEventListener('click',()=>{tiles.forEach(t=>{if(t.slot!=null&&!t.locked)unplace(t,false)});arrange(last)});
 
 const ro=new ResizeObserver(()=>layout());ro.observe(stage);
 
