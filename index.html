@@ -28,21 +28,25 @@ button,input{font:inherit;color:inherit}
 <div class="app">
 <style>
 .app{display:grid;grid-template-rows:auto minmax(300px,1fr);height:100vh;height:100dvh}
-.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px max(3vw,12px) 10px;align-content:start}
-.ctl h1{grid-column:1/-1;margin:0;font:800 22px/1.1 Archivo,sans-serif;letter-spacing:-.01em}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 8px;padding:10px max(3vw,12px) 10px;align-items:end;align-content:start}
+.ctl h1{grid-column:1/-1;margin:0;font:800 20px/1.1 Archivo,sans-serif;letter-spacing:-.01em}
+.f.l,#status,.hint{grid-column:1/-1}
 .f label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
 .f label span{font-weight:400;color:var(--mute)}
-.row{display:flex;gap:6px}
-.row input{flex:1;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);font-size:16px}
-#letters{text-transform:uppercase;letter-spacing:.12em;font-weight:600}
-.row button,.btns button{height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);font-weight:600;cursor:pointer;white-space:nowrap}
-.btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
-.btns button{flex:1 1 auto;min-width:max-content;padding:0 12px}.btns button.pri{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
-#status,.hint{grid-column:1/-1;margin:0;font-size:14px;color:var(--mute)}
+.row{position:relative}
+.row input{width:100%;height:44px;padding:0 46px 0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);font-size:16px}
+#letters{text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+.x{position:absolute;right:2px;top:2px;width:40px;height:40px;border:0;border-radius:8px;background:none;display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.x:hover{color:var(--ink)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btns{display:flex;gap:6px}
+.btns button{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--line);background:var(--field);cursor:pointer}
+.btns button.pri{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.btns .dot{fill:currentColor;stroke:none}
+#status,.hint{margin:0;font-size:14px;color:var(--mute)}
 #status{font-weight:600;color:var(--ink);min-height:21px}
 #status.warn{color:var(--warn)}
 .tip{display:none}
-@media (max-width:380px){.ctl{grid-template-columns:minmax(0,1fr)}}
 @media (orientation:landscape) and (min-width:640px){
  .app{grid-template-columns:minmax(230px,300px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
  .ctl{grid-template-columns:minmax(0,1fr);overflow:auto;padding:16px;gap:12px}
@@ -53,18 +57,18 @@ button,input{font:inherit;color:inherit}
 </style>
 <aside class="ctl">
  <h1>Anagram board</h1>
- <div class="f"><label for="letters">Letters</label>
-  <div class="row"><input id="letters" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Type letters"><button id="clrL" type="button">Clear</button></div></div>
+ <div class="f l"><label for="letters">Letters</label>
+  <div class="row"><input id="letters" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Type letters"><button id="clrL" class="x" type="button" aria-label="Clear letters" title="Clear letters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
  <div class="f"><label for="pat">Word lengths <span>optional</span></label>
-  <div class="row"><input id="pat" autocomplete="off" spellcheck="false" placeholder="e.g. 5,4 or 3-4"><button id="clrP" type="button">Clear</button></div></div>
- <p id="status"></p>
+  <div class="row"><input id="pat" autocomplete="off" spellcheck="false" placeholder="e.g. 5,4 or 3-4"><button id="clrP" class="x" type="button" aria-label="Clear word lengths" title="Clear word lengths"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
  <div class="btns">
-  <button id="grid" class="pri" type="button"aria-label="Shuffle into a grid">Grid</button>
-  <button id="circ" class="pri" type="button"aria-label="Shuffle into a circle">Circle</button>
-  <button id="back" type="button">Return all</button>
+  <button id="grid" class="pri" type="button" aria-label="Shuffle into a grid" title="Shuffle into a grid"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
+  <button id="circ" class="pri" type="button" aria-label="Shuffle into a circle" title="Shuffle into a circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dot" cx="12" cy="3.8" r="2.3"/><circle class="dot" cx="19.1" cy="7.9" r="2.3"/><circle class="dot" cx="19.1" cy="16.1" r="2.3"/><circle class="dot" cx="12" cy="20.2" r="2.3"/><circle class="dot" cx="4.9" cy="16.1" r="2.3"/><circle class="dot" cx="4.9" cy="7.9" r="2.3"/></svg></button>
+  <button id="back" type="button" aria-label="Return all tiles to the board" title="Return all tiles to the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  </div>
- <p class="hint" id="note"></p>
- <p class="hint tip">Drag tiles into the boxes, or tap a tile to drop it in the next empty box. Tap a placed tile to send it back to the board.</p>
+ <p id="status"></p>
+ <p class="hint" id="note" hidden></p>
+ <p class="hint tip">Drag tiles into the boxes, or tap a tile to drop it in the next empty box. Tap a placed tile to send it back. Buttons: shuffle into a grid, shuffle into a circle, return all tiles.</p>
 </aside>
 
 <style>
