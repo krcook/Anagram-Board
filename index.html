@@ -122,7 +122,8 @@ function status(){
   let m=n+(n===1?' letter':' letters'),warn=false;
   if(raw>MAX){m+=` (first ${MAX} used)`;warn=true}
   if(g.length){const e='('+g.map(x=>x.join('-')).join(',')+')';
-    if(tot===n)m+=` · ${e} fits`;else{m+=` · ${e} needs ${tot}`;warn=true}}
+    if(tot===n)m+=` · ${e} fits`;else if(tot<n){m+=` · ${e} needs ${n-tot} more`;warn=true}
+    else{m+=` · ${e} is ${tot-n} too many`;warn=true}}
   st.textContent=m;st.classList.toggle('warn',warn);
   emptyMsg.style.display=n?'none':'';
 }
