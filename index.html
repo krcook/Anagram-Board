@@ -345,11 +345,11 @@ function end(e){
 stage.addEventListener('pointerup',end);
 stage.addEventListener('pointercancel',end);
 
-L.addEventListener('input',()=>{note.textContent='';sync()});
+L.addEventListener('input',()=>{note.textContent='';if(!clean(L.value))P.value='';sync()});
 L.addEventListener('keydown',e=>{if(e.key==='Enter')L.blur()});
 P.addEventListener('input',()=>{note.textContent='';buildSlots();save()});
 P.addEventListener('keydown',e=>{if(e.key==='Enter')P.blur()});
-$('clrL').addEventListener('click',()=>{L.value='';note.textContent='';sync();L.focus()});
+$('clrL').addEventListener('click',()=>{L.value='';P.value='';note.textContent='';sync();L.focus()});
 $('clrP').addEventListener('click',()=>{P.value='';buildSlots();save();P.focus()});
 $('grid').addEventListener('click',()=>arrange('grid'));
 $('circ').addEventListener('click',()=>arrange('circle'));
