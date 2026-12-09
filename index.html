@@ -220,7 +220,7 @@ function arrange(kind){
   free.forEach(t=>{if(t.x==null){t.x=cx;t.y=cy}});
   if(kind==='grid'){
     let cols=clamp(Math.round(Math.sqrt(n*(bw+S)/(bh+S))),1,n);
-    if((cols-1)*S*1.25>bw)cols=Math.max(1,Math.floor(bw/(S*1.25))+1);
+    if((cols-1)*S*1.2>bw)cols=Math.max(1,Math.floor(bw/(S*1.2))+1);
     const rows=Math.ceil(n/cols);
     const sx=Math.min(S*1.35,cols>1?bw/(cols-1):S),sy=Math.min(S*1.35,rows>1?bh/(rows-1):S);
     free.forEach((t,i)=>{
@@ -238,7 +238,7 @@ function arrange(kind){
 function kick(){if(!raf)raf=requestAnimationFrame(step)}
 
 function step(){
-  raf=0;let moving=false;
+  raf=0;let moving=false,travel=false;
   for(const t of tiles){
     if(t.x==null){t.x=(B.l+B.r)/2;t.y=(B.t+B.b)/2}
     if(t.drag)continue;
@@ -246,10 +246,11 @@ function step(){
     if(t.slot!=null){tx=slots[t.slot].cx;ty=slots[t.slot].cy}else if(t.tx!=null){tx=t.tx;ty=t.ty}
     if(tx!=null){
       const dx=tx-t.x,dy=ty-t.y;
-      if(Math.abs(dx)+Math.abs(dy)>.5){t.x+=dx*K;t.y+=dy*K;moving=true}
-      else{t.x=tx;t.y=ty;if(t.slot==null)t.tx=t.ty=null}
+      if(Math.abs(dx)+Math.abs(dy)>.5){t.x+=dx*K;t.y+=dy*K;moving=true;if(t.slot==null)travel=true}
+      else{t.x=tx;t.y=ty}
     }
   }
+  if(!travel)for(const t of tiles)if(t.slot==null)t.tx=t.ty=null;
   const act=tiles.filter(t=>t.slot==null),D=S*1.1;
   for(let it=0;it<4;it++){
     for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){
