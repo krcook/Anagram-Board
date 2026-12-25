@@ -115,7 +115,13 @@ function parsePat(v){
   return g;
 }
 
-function save(){}
+const KEY='anagram-board-tab';
+function save(){
+  try{
+    const bw=Math.max(B.r-B.l,1),bh=Math.max(B.b-B.t,1);
+    sessionStorage.setItem(KEY,JSON.stringify({l:L.value,p:P.value,t:tiles.map(t=>({c:t.ch,s:t.slot,k:t.locked,x:t.x==null?.5:(t.x-B.l)/bw,y:t.y==null?.5:(t.y-B.t)/bh}))}));
+  }catch(e){}
+}
 
 function status(){
   const n=tiles.length,raw=clean(L.value).length,g=parsePat(P.value),tot=g.flat().reduce((a,b)=>a+b,0);
@@ -270,7 +276,7 @@ function step(){
   }
   for(const t of tiles)t.el.style.transform=`translate(${(t.x-S/2).toFixed(1)}px,${(t.y-S/2).toFixed(1)}px)`;
   updPin();
-  if(moving||drag)raf=requestAnimationFrame(step);
+  if(moving||drag)raf=requestAnimationFrame(step);else save();
 }
 
 function nearSlot(x,y){
@@ -300,7 +306,7 @@ function updPin(){
 pinB.addEventListener('click',()=>{
   const any=tiles.some(t=>t.locked);
   tiles.forEach(t=>{if(any){t.locked=false}else if(t.slot!=null)t.locked=true;t.el.classList.toggle('lock',!!t.locked)});
-  updPin();
+  updPin();save();
 });
 function drop(t,from){
   const s=nearSlot(t.x,t.y);
@@ -357,9 +363,19 @@ $('back').addEventListener('click',()=>{tiles.forEach(t=>{if(t.slot!=null&&!t.lo
 
 const ro=new ResizeObserver(()=>layout());ro.observe(stage);
 
-try{localStorage.removeItem('anagram-board')}catch(e){}
-L.value='';P.value='';
+let saved=null;
+try{localStorage.removeItem('anagram-board');saved=JSON.parse(sessionStorage.getItem(KEY))}catch(e){}
+if(saved&&typeof saved.l==='string'){L.value=saved.l;P.value=typeof saved.p==='string'?saved.p:''}else{L.value='';P.value=''}
 sync();
+if(saved&&Array.isArray(saved.t)&&saved.t.length===tiles.length&&saved.t.every((o,i)=>o&&o.c===tiles[i].ch)){
+  const bw=B.r-B.l,bh=B.b-B.t;
+  tiles.forEach((t,i)=>{
+    const o=saved.t[i];t.tx=t.ty=null;
+    t.x=B.l+clamp(+o.x||0,0,1)*bw;t.y=B.t+clamp(+o.y||0,0,1)*bh;
+    if(Number.isInteger(o.s)&&o.s>=0&&o.s<slots.length&&!slots[o.s].tile){place(t,o.s);if(o.k){t.locked=true;t.el.classList.add('lock')}}
+  });
+  kick();
+}
 }
 </script>
 </body>
